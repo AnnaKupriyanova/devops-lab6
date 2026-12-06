@@ -1,0 +1,75 @@
+# SparkApplication: ETL рекомендательной системы (Части 2-3 задания).
+# dynamic allocation + spot executors + on-demand driver + right-sizing.
+apiVersion: sparkoperator.k8s.io/v1beta2
+kind: SparkApplication
+metadata:
+  name: ecommerce-recs-etl
+  namespace: bigdata
+spec:
+  type: Python
+  mode: cluster
+  image: "ghcr.io/example/devops-lab6/spark-etl:1.0.0"
+  imagePullPolicy: IfNotPresent
+  mainApplicationFile: "local:///opt/spark/work-dir/etl/ecommerce_etl.py"
+  arguments:
+    - "--input"
+    - "s3a://ecommerce/raw/2019-Oct.csv"
+    - "--redis"
+    - "redis://redis.bigdata:6379"
+  sparkVersion: "3.3.0"
+  restartPolicy:
+    type: OnFailure
+    onFailureRetryInterval: 10
+    maxRetryAttempts: 3
+  sparkConf:
+    # dynamic allocation: платим только за фактическую нагрузку
+    "spark.dynamicAllocation.enabled": "true"
+    "spark.dynamicAllocation.minExecutors": "2"
+    "spark.dynamicAllocation.maxExecutors": "10"
+    "spark.dynamicAllocation.initialExecutors": "4"
+    "spark.shuffle.service.enabled": "true"
+    "spark.sql.shuffle.partitions": "200"
+    "spark.memory.fraction": "0.6"
+    "spark.memory.storageFraction": "0.5"
+    # JVM учитывает лимиты контейнера
+    "spark.executor.extraJavaOptions": "-XX:+UseContainerSupport -XX:MaxRAMPercentage=75.0"
+  driver:
+    cores: 2
+    memory: "4g"
+    serviceAccount: spark
+    labels:
+      app: spark-etl
+      spark-role: driver
+    nodeSelector:
+      node.kubernetes.io/instance-type: c5.xlarge   # driver — on-demand
+    tolerations:
+      - key: "on-demand"
+        operator: "Equal"
+        value: "true"
+        effect: "NoSchedule"
+  executor:
+    cores: 4                    # right-sizing: CPU-bound job, c5.2xlarge
+    memory: "12g"
+    labels:
+      app: spark-etl
+      spark-role: executor
+    nodeSelector:
+      node.kubernetes.io/instance-type: c5.2xlarge   # executors — spot
+    tolerations:
+      - key: "spot"
+        operator: "Equal"
+        value: "true"
+        effect: "NoSchedule"
+    # anti-affinity: раскидываем executors по узлам, чтобы не упасть целиком
+    # при отзыве spot-инстанса и не душить сеть при shuffle
+    affinity:
+      podAntiAffinity:
+        preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                  - key: spark-role
+                    operator: In
+                    values: ["executor"]
+              topologyKey: "kubernetes.io/hostname"

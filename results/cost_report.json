@@ -1,0 +1,74 @@
+{
+  "scenario": "recommender-system",
+  "variant_digit": 5,
+  "requirement": "—низить затраты на хранение на 50% через tiering",
+  "required_savings_pct": 50,
+  "measured": {
+    "compression": {
+      "csv_bytes": 19579670,
+      "parquet_bytes": 8149914,
+      "compression_ratio": 0.4162,
+      "rows": 200000
+    },
+    "etl": {
+      "duration_sec": 1.69,
+      "rows": 200000,
+      "popular_items": 500,
+      "users_with_history": 27548,
+      "features_bytes": 2943758
+    },
+    "data_drift_psi": 0.0001
+  },
+  "storage": {
+    "dataset_facts_gb": {
+      "2019-Oct.csv": 5.67,
+      "2019-Nov.csv": 8.97
+    },
+    "csv_gb_per_month": 7.32,
+    "baseline": {
+      "config": "все 12 мес€цев CSV на gp3 SSD ($0.08/GB-мес)",
+      "cost_usd_year": 84.33
+    },
+    "optimized": {
+      "config": "Parquet(snappy) + tiering: 2 мес hot, 2 мес warm S3, 8 мес Glacier",
+      "cost_usd_year": 8.7
+    },
+    "tiering_only_savings_pct": 75.21,
+    "total_savings_pct": 89.68
+  },
+  "compute": {
+    "cost_per_job_baseline": 3.1872,
+    "cost_per_job_optimized": 1.7472
+  },
+  "cost_optimization_factor": 9.69,
+  "gpu_cost_model": {
+    "cost_usd": 0.0,
+    "utilization": 0.947,
+    "break_even": true
+  },
+  "availability": 1.0,
+  "p95_latency_ms": 44.88,
+  "latency_normal_load": {
+    "requests_total": 1463,
+    "requests_ok": 1463,
+    "availability": 1.0,
+    "p50_ms": 21.65,
+    "p95_ms": 44.88,
+    "p99_ms": 54.16,
+    "mean_ms": 24.17,
+    "rps_target": 50.0,
+    "window_sec": 30.0
+  },
+  "latency_peak_load_2x": {
+    "requests_total": 2847,
+    "requests_ok": 2847,
+    "availability": 1.0,
+    "p50_ms": 21.91,
+    "p95_ms": 45.86,
+    "p99_ms": 56.61,
+    "mean_ms": 24.6,
+    "rps_target": 100.0,
+    "window_sec": 30.0
+  },
+  "data_drift_score": 0.0001
+}

@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+data/raw/
+data/sample_events_full.csv
+results/drift_report.html
+.dvc/cache/
+*.egg-info/
+.pytest_cache/

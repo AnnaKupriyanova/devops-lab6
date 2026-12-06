@@ -1,0 +1,34 @@
+# Безопасный деплой: staging -> smoke tests -> canary -> откат при провале
+name: Safe Deployment
+on:
+  push:
+    branches: [main]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+
+      - name: Deploy to staging
+        run: kubectl apply -f kubernetes/manifests/ --namespace staging
+
+      - name: Run smoke tests
+        run: python scripts/smoke_test.py --endpoint http://staging-api
+
+      - name: Canary release (5% трафика)
+        run: |
+          kubectl apply -f kubernetes/manifests/spark-app.yaml
+          kubectl patch deployment model-server -p '{"spec":{"replicas":1}}' || true
+
+      - name: Monitor canary metrics (1 час)
+        run: |
+          sleep 3600
+          if python scripts/check_metrics.py --threshold 0.95; then
+            echo "Метрики в норме — выкатываем 100%"
+            kubectl apply -f kubernetes/manifests/ --namespace production
+          else
+            echo "Метрики ниже порога — откат"
+            kubectl rollout undo deployment/model-server || true
+            exit 1
+          fi

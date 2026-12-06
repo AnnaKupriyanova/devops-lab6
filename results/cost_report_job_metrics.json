@@ -1,0 +1,6 @@
+{
+  "job": "ecommerce-etl",
+  "duration_sec": 9.72,
+  "popular_items": 500,
+  "shuffle_partitions": 64
+}

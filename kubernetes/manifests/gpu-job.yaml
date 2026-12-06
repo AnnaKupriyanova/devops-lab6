@@ -1,0 +1,38 @@
+# gpu-job.yaml — GPU-профиль запуска (конфигурационное упражнение).
+# Валидация на машине без NVIDIA-карты: kubectl --dry-run=client -f gpu-job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: spark-gpu-batch
+  namespace: bigdata
+spec:
+  backoffLimit: 2
+  template:
+    spec:
+      restartPolicy: OnFailure
+      # Задача попадает только на узлы с GPU-меткой
+      nodeSelector:
+        accelerator: nvidia-gpu
+      # Терпим taint GPU-узлов, иначе под туда не поставят
+      tolerations:
+        - key: "nvidia.com/gpu"
+          operator: "Exists"
+          effect: "NoSchedule"
+      containers:
+        - name: spark-gpu
+          image: apache/spark:v3.3.0
+          # Без spark.plugins ускорения не будет вовсе — код останется на CPU-пути
+          args:
+            - "spark-submit"
+            - "--conf"
+            - "spark.plugins=com.nvidia.spark.SQLPlugin"      # включает GPU-плагин (cuDF for Apache Spark)
+            - "--conf"
+            - "spark.task.resource.gpu.amount=0.25"           # доля GPU на задачу: 0.25 ≈ 4 задачи на один GPU-executor
+            - "local:///opt/spark/work-dir/gpu_job.py"
+          resources:
+            limits:
+              nvidia.com/gpu: 1   # ровно 1 GPU на под: Spark не поддерживает несколько GPU на executor
+            requests:
+              cpu: "4"
+              memory: "16Gi"
+              nvidia.com/gpu: 1

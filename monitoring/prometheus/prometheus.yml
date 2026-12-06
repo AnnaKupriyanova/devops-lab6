@@ -1,0 +1,37 @@
+# Многоуровневый мониторинг: инфраструктура + приложение + данные
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  # Уровень приложения: model server (latency, hit rate, статусы)
+  - job_name: model-server
+    static_configs:
+      - targets: ["model-server:8000"]
+
+  # Уровень приложения: сам Prometheus (для демо-графиков)
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Уровень инфраструктуры (k8s-профиль): метрики узлов
+  - job_name: kubernetes-nodes
+    kubernetes_sd_configs:
+      - role: node
+    relabel_configs:
+      - source_labels: [__address__]
+        regex: "(.*):10250"
+        replacement: "${1}:9100"
+        target_label: __address__
+
+  # Уровень инфраструктуры (k8s-профиль): cadvisor контейнеров
+  - job_name: kubernetes-pods
+    kubernetes_sd_configs:
+      - role: pod
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_pod_annotation_prometheus_io_scrape]
+        action: keep
+        regex: "true"

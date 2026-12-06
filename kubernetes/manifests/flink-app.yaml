@@ -1,0 +1,87 @@
+# FlinkDeployment: стриминговая обработка событий (онлайн-фичи).
+apiVersion: flink.apache.org/v1beta1
+kind: FlinkDeployment
+metadata:
+  name: flink-events
+  namespace: bigdata
+spec:
+  image: flink:1.15.2
+  flinkVersion: v1_15
+  serviceAccount: flink
+  jobManager:
+    resource:
+      memory: "4096m"
+      cpu: 2
+    replicas: 1
+  taskManager:
+    resource:
+      memory: "8192m"
+      cpu: 4
+    replicas: 4
+    podTemplate:
+      spec:
+        nodeSelector:
+          node.kubernetes.io/instance-type: c5.2xlarge
+        tolerations:
+          - key: "spot"
+            operator: "Equal"
+            value: "true"
+            effect: "NoSchedule"
+        affinity:
+          podAntiAffinity:
+            requiredDuringSchedulingIgnoredDuringExecution:
+              - labelSelector:
+                  matchExpressions:
+                    - key: app
+                      operator: In
+                      values: ["flink"]
+                topologyKey: "kubernetes.io/hostname"
+  job:
+    jarURI: local:///opt/flink/examples/streaming/WindowJoin.jar
+    parallelism: 8
+    upgradeMode: stateful          # savepoint перед обновлением — fault tolerance
+    savepointPath: "s3://flink/savepoints/savepoint-latest"
+---
+# StatefulSet-профиль для taskManager с PVC (stateful state backend)
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: flink-taskmanager
+  namespace: bigdata
+spec:
+  serviceName: flink-taskmanager
+  replicas: 3
+  selector:
+    matchLabels:
+      app: flink
+      component: taskmanager
+  template:
+    metadata:
+      labels:
+        app: flink
+        component: taskmanager
+    spec:
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchExpressions:
+                  - key: app
+                    operator: In
+                    values: ["flink"]
+              topologyKey: "kubernetes.io/hostname"
+      containers:
+        - name: taskmanager
+          image: flink:1.15
+          volumeMounts:
+            - name: flink-storage
+              mountPath: /opt/flink/state
+  volumeClaimTemplates:
+    - metadata:
+        name: flink-storage
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: "ssd"
+        resources:
+          requests:
+            storage: 100Gi

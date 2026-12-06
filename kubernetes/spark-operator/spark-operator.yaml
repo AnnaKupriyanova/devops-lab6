@@ -1,0 +1,39 @@
+# Установка Spark Operator (kubeflow/spark-operator) через helm — шаблон.
+# helm repo add spark-operator https://googlecloudplatform.github.io/spark-on-k8s-operator
+# helm install spark-operator spark-operator/spark-operator --namespace spark-operator --create-namespace
+#
+# Минимальный RBAC для spark-приложений:
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: bigdata
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: spark
+  namespace: bigdata
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: spark-role
+  namespace: bigdata
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "services", "configmaps"]
+    verbs: ["get", "list", "watch", "create", "delete", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: spark-role-binding
+  namespace: bigdata
+subjects:
+  - kind: ServiceAccount
+    name: spark
+    namespace: bigdata
+roleRef:
+  kind: Role
+  name: spark-role
+  apiGroup: rbac.authorization.k8s.io

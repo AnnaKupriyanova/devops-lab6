@@ -1,0 +1,11 @@
+{
+  "requests_total": 2847,
+  "requests_ok": 2847,
+  "availability": 1.0,
+  "p50_ms": 21.91,
+  "p95_ms": 45.86,
+  "p99_ms": 56.61,
+  "mean_ms": 24.6,
+  "rps_target": 100.0,
+  "window_sec": 30.0
+}

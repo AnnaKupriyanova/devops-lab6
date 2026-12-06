@@ -1,0 +1,51 @@
+groups:
+  - name: application
+    rules:
+      # SLA рекомендательной системы: latency < 100 мс
+      - alert: HighInferenceLatency
+        expr: histogram_quantile(0.95, rate(recommendation_latency_seconds_bucket[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "p95 latency инференса > 100 мс"
+          description: "Нарушение SLA: {{ $value }}s > 0.1s в течение 5 минут"
+
+      - alert: ModelServerDown
+        expr: up{job="model-server"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Model Server недоступен"
+          description: "Нарушение SLA доступности 99.5%"
+
+      - alert: HighFallbackRate
+        expr: rate(recommendation_requests_total{status="degraded"}[5m]) > 0.1
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Feature Store недоступен, отдаём degraded-ответы"
+
+  - name: spark
+    rules:
+      - alert: HighShuffleSpill
+        expr: spark_shuffle_spill_memory > 1000000000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Высокий spill в Spark shuffle"
+          description: "Spill превысил 1 ГБ в течение 10 минут — увеличьте spark.memory.fraction или число партиций"
+
+  - name: data
+    rules:
+      - alert: HighDataDrift
+        expr: data_drift_score > 0.2
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Высокий data drift"
+          description: "Data drift score {{ $value }} > 0.2 — запустить переобучение"

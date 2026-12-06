@@ -1,0 +1,36 @@
+# Autoscaling Spark-потребителя по лагу Kafka (Часть 3.3).
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: spark-scaledobject
+  namespace: bigdata
+spec:
+  scaleTargetRef:
+    apiVersion: sparkoperator.k8s.io/v1beta2
+    kind: SparkApplication
+    name: ecommerce-recs-etl
+  minReplicaCount: 2
+  maxReplicaCount: 10
+  triggers:
+    - type: kafka
+      metadata:
+        bootstrapServers: kafka.bigdata:9092
+        consumerGroup: spark-group
+        topic: ecommerce-events
+        lagThreshold: "1000"
+        activationLagThreshold: "100"
+      authenticationRef:
+        name: keda-kafka-secrets
+---
+# Cluster Autoscaler: агрессивное снятие простаивающих узлов (экономия)
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cluster-autoscaler-config
+  namespace: kube-system
+data:
+  config: |
+    scaleDownUnneededTime: 30m
+    scaleDownDelayAfterAdd: 15m
+    scaleDownDelayAfterDelete: 5m
+    scaleDownUtilizationThreshold: 0.5
